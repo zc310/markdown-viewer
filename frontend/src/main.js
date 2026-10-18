@@ -474,7 +474,6 @@ markdown.use(taskLists);
 const detailsOpenPattern = /^<details(\s[^>]*)?>\s*(?:<summary(?:\s[^>]*)?>([\s\S]*?)<\/summary>\s*)?(<\/details>)?\s*$/i;
 const detailsClosePattern = /^<\/details>\s*$/i;
 const summaryPattern = /^<summary(?:\s[^>]*)?>([\s\S]*?)<\/summary>\s*$/i;
-
 function pushSummaryTokens(state, content) {
     state.push('summary_open', 'summary', 1);
     const inline = state.push('inline', '', 0);
@@ -513,7 +512,104 @@ function htmlDetails(state, startLine, endLine, silent) {
     return false;
 }
 
-markdown.block.ruler.before('html_block', 'html_details', htmlDetails);
+function extractPreLang(attrs) {
+    const langMatch = attrs.match(/class=["']([^"']+)["']/i) || attrs.match(/class=([^\s>]+)/i);
+    if (!langMatch) return '';
+    const parts = langMatch[1].trim().split(/\s+/);
+    for (const cls of parts) {
+        if (cls.startsWith('language-')) return cls.slice('language-'.length);
+    }
+    return parts[0] || '';
+}
+
+const namedCodeEntities = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0'};
+
+function decodePreEntities(text) {
+    return String(text).replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z][a-zA-Z0-9]*);/g, (match, body) => {
+        if (body[0] === '#') {
+            const code = body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+            if (!Number.isFinite(code) || code < 0 || code > 0x10FFFF) return match;
+            try { return String.fromCodePoint(code); } catch (_) { return match; }
+        }
+        const key = body.toLowerCase();
+        return Object.prototype.hasOwnProperty.call(namedCodeEntities, key) ? namedCodeEntities[key] : match;
+    });
+}
+
+function buildPreBlock(content, language) {
+    const normalized = normalizeCodeLanguage(language || '');
+    const label = codeLanguageLabels[normalized] || normalized;
+    return `<div class="code-block"><div class="code-toolbar"><span class="code-language">${escapeHtml(label)}</span><button class="code-copy" type="button">复制</button></div><pre><code class="language-${escapeHtml(normalized)}">${highlightCode(decodePreEntities(content), normalized)}</code></pre></div>`;
+}
+
+function flushPreBuffer(state) {
+    if (state.env.__preBuffer == null) return false;
+    const content = state.env.__preBuffer.join('\n').replace(/\r?\n$/, '');
+    const token = state.push('html_block', '', 0);
+    token.content = buildPreBlock(content, state.env.__preLang);
+    delete state.env.__preBuffer;
+    delete state.env.__preLang;
+    return true;
+}
+
+function matchPreOpen(line) {
+    const preMatch = /^<pre((?:\s[^>]*)?)>/i.exec(line);
+    if (!preMatch) return null;
+    let pos = preMatch[0].length;
+    let lang = extractPreLang(preMatch[0]);
+    const codeMatch = /^<code((?:\s[^>]*)?)>/i.exec(line.slice(pos));
+    if (codeMatch) {
+        lang = extractPreLang(codeMatch[0]) || lang;
+        pos += codeMatch[0].length;
+    }
+    return {pos, lang};
+}
+
+function htmlPre(state, startLine, endLine, silent) {
+    const start = state.bMarks[startLine] + state.tShift[startLine];
+    const line = state.src.slice(start, state.eMarks[startLine]);
+    if (state.env.__preBuffer != null) {
+        if (!silent) {
+            const closeIndex = line.search(/<\/pre>/i);
+            if (closeIndex >= 0) {
+                state.env.__preBuffer.push(line.slice(0, closeIndex).replace(/<\/code>\s*$/i, ''));
+                flushPreBuffer(state);
+            } else {
+                state.env.__preBuffer.push(line);
+                if (startLine + 1 >= endLine) flushPreBuffer(state);
+            }
+        }
+        state.line = startLine + 1;
+        return true;
+    }
+
+    if (state.sCount[startLine] - state.blkIndent >= 4) return false;
+
+    const open = matchPreOpen(line);
+    if (open) {
+        const rest = line.slice(open.pos).replace(/^\s+/, '');
+        if (!silent) {
+            if (/<\/pre>\s*$/.test(rest)) {
+                const content = rest.replace(/<\/code>\s*<\/pre>\s*$/i, '').replace(/<\/pre>\s*$/i, '');
+                state.push('html_block', '', 0).content = buildPreBlock(content, open.lang);
+            } else {
+                state.env.__preBuffer = rest === '' ? [] : [rest];
+                state.env.__preLang = open.lang;
+            }
+        }
+        state.line = startLine + 1;
+        return true;
+    }
+
+    if (/^\s*<\/pre>\s*$/i.test(line)) {
+        state.line = startLine + 1;
+        return true;
+    }
+    return false;
+}
+
+markdown.block.ruler.before('code', 'html_details', htmlDetails);
+markdown.block.ruler.before('code', 'html_pre', htmlPre);
 markdown.renderer.rules.details_open = (tokens, index) => `<details class="md-details"${tokens[index].attrGet('open') ? ' open' : ''}>\n`;
 markdown.renderer.rules.details_close = () => '</details>\n';
 markdown.renderer.rules.summary_open = () => '<summary class="md-summary">';

@@ -208,7 +208,21 @@ console.log('hello');
 </details>
 ````
 
-`<details open>` 表示默认展开；`<summary>` 标题需与 `</summary>` 写在同一行。除 `<details>` 和 `<summary>` 外，其他原始 HTML 仍按纯文本转义，不会执行脚本。
+`<details open>` 表示默认展开；`<summary>` 标题需与 `</summary>` 写在同一行。
+
+原始 HTML 的 `<pre>` 块同样支持，会渲染成带语言标签、语法高亮和复制按钮的代码块；单行与多行写法都有效，内容可以与 `<pre>` 标签写在同一行，语言写在 `class="language-xxx"` 中。块内的 HTML 字符引用（例如 `&#34;`）会按 CommonMark 与 GitHub 的方式解析为对应字符：
+
+````markdown
+<pre><code class="language-js">
+console.log('hello');
+</code></pre>
+
+<pre>
+多行内容
+</pre>
+````
+
+除 `<details>`、`<summary>`、`<pre>` 和 `<code>` 外，其他原始 HTML 仍按纯文本转义，不会执行脚本。
 
 点击工具栏的 `粘贴` 按钮，或使用 `Ctrl+Shift+V`，可以直接将系统剪贴板中的 Markdown 文本渲染为临时预览。每次粘贴都会创建一个新的临时 Tab，不会覆盖当前文档或之前的剪贴板预览；该内容不会写入文件。
 
