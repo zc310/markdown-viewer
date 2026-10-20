@@ -418,7 +418,7 @@ function headingText(token) {
 }
 
 const markdown = new MarkdownIt({
-    html: false,
+    html: true,
     breaks: true,
     linkify: false,
     typographer: false,
@@ -676,9 +676,64 @@ markdown.renderer.rules.link_close = (tokens, index) => {
 
 function renderMarkdown(source) {
     const env = {headingIds: new Set(), outline: []};
-    const rendered = markdown.render(String(source || ''), env);
+    const rendered = sanitizeRenderedHtml(markdown.render(String(source || ''), env));
     state.outline = env.outline;
     return rendered;
+}
+
+const allowedHtmlElements = new Set(['a', 'b', 'blockquote', 'br', 'caption', 'code', 'dd', 'del', 'details', 'div', 'dl', 'dt', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'i', 'img', 'ins', 'kbd', 'li', 'mark', 'ol', 'p', 'pre', 's', 'small', 'span', 'strong', 'sub', 'summary', 'sup', 'table', 'tbody', 'td', 'th', 'thead', 'tr', 'u', 'ul']);
+const droppedHtmlElements = new Set(['iframe', 'object', 'script', 'style', 'svg', 'math', 'template']);
+const allowedHtmlAttributes = new Set(['align', 'alt', 'checked', 'class', 'colspan', 'disabled', 'height', 'open', 'reversed', 'rowspan', 'scope', 'start', 'title', 'type', 'width']);
+
+function sanitizeRenderedHtml(html) {
+    const parsed = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+    for (const element of [...parsed.body.querySelectorAll('*')]) {
+        const name = element.tagName.toLowerCase();
+        if (!allowedHtmlElements.has(name)) {
+            if (droppedHtmlElements.has(name)) element.remove();
+            else element.replaceWith(...element.childNodes);
+            continue;
+        }
+
+        for (const attribute of [...element.attributes]) {
+            const key = attribute.name.toLowerCase();
+            if (name === 'a' && key === 'href') {
+                const href = safeUrl(attribute.value);
+                element.removeAttribute('href');
+                if (href) {
+                    element.classList.add('md-link');
+                    element.dataset.href = href;
+                }
+            } else if (name === 'a' && key === 'data-href') {
+                const href = safeUrl(attribute.value);
+                if (href) {
+                    element.classList.add('md-link');
+                    element.dataset.href = href;
+                } else element.removeAttribute(attribute.name);
+            } else if (name === 'img' && key === 'src') {
+                const src = safeImageUrl(attribute.value);
+                element.removeAttribute('src');
+                if (src) {
+                    element.classList.add('md-image', 'md-html-image');
+                    if (!element.dataset.src) element.dataset.src = src;
+                    element.src = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
+                }
+            } else if (name === 'img' && key === 'data-src') {
+                const src = safeImageUrl(attribute.value);
+                if (src) {
+                    element.classList.add('md-image', 'md-html-image');
+                    element.dataset.src = src;
+                } else element.removeAttribute(attribute.name);
+            } else if (!allowedHtmlAttributes.has(key) || key.startsWith('on')) {
+                element.removeAttribute(attribute.name);
+            }
+        }
+        if (name === 'a' && !element.dataset.href) {
+            element.replaceWith(...element.childNodes);
+        }
+        if (name === 'img' && !element.dataset.src) element.remove();
+    }
+    return parsed.body.innerHTML;
 }
 
 function setStatus(text, tone = 'ready') {

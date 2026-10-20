@@ -160,6 +160,7 @@
 .markdown-body tr:last-child td { border-bottom: 0; }
 .markdown-body th:last-child, .markdown-body td:last-child { border-right: 0; }
 .markdown-body img { display: block; max-width: 100%; height: auto; margin: 24px auto; border-radius: 5px; }
+.markdown-body img.md-html-image { display: inline-block; max-width: 100%; margin: 0 4px; vertical-align: middle; }
 .missing-image { display: block; margin: 15px 0; color: var(--muted); font-family: Inter, sans-serif; font-size: .8em; }
 .statusbar { display: flex; align-items: center; height: 31px; flex: 0 0 31px; gap: 7px; padding: 0 16px; color: var(--muted); border-top: 1px solid var(--line); background: var(--surface); font-family: Inter, sans-serif; font-size: 11px; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #72a486; }
