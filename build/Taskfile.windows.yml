@@ -1,0 +1,70 @@
+version: '3'
+
+includes:
+  common: Taskfile.common.yml
+
+tasks:
+  build:
+    summary: Builds the application for Windows
+    deps:
+      - task: common:build:frontend
+      - task: generate:syso
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - go build {{.BUILD_FLAGS}} -o {{.BIN_DIR}}/{{.APP_NAME}}.exe
+      - rm -f wails_windows_amd64.syso
+    vars:
+      BUILD_TAGS: '{{if .EXTRA_TAGS}}{{.EXTRA_TAGS}}{{end}}{{if eq .PRODUCTION "true"}}{{if .EXTRA_TAGS}},{{end}}production{{end}}'
+      BUILD_FLAGS: '{{if .BUILD_TAGS}}-tags {{.BUILD_TAGS}}{{end}} {{if eq .PRODUCTION "true"}}-trimpath -ldflags="-w -s -H windowsgui"{{else}}-gcflags=all="-l"{{end}}'
+    env:
+      GOOS: windows
+      CGO_ENABLED: 0
+      GOARCH: amd64
+
+  build:arm64:
+    summary: Builds the application for Windows ARM64
+    deps:
+      - task: common:build:frontend
+      - task: generate:syso:arm64
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - go build {{.BUILD_FLAGS}} -o {{.BIN_DIR}}/{{.APP_NAME}}-arm64.exe
+      - rm -f wails_windows_arm64.syso
+    vars:
+      BUILD_TAGS: '{{if .EXTRA_TAGS}}{{.EXTRA_TAGS}}{{end}}{{if eq .PRODUCTION "true"}}{{if .EXTRA_TAGS}},{{end}}production{{end}}'
+      BUILD_FLAGS: '{{if .BUILD_TAGS}}-tags {{.BUILD_TAGS}}{{end}} {{if eq .PRODUCTION "true"}}-trimpath -ldflags="-w -s -H windowsgui"{{else}}-gcflags=all="-l"{{end}}'
+    env:
+      GOOS: windows
+      CGO_ENABLED: 0
+      GOARCH: arm64
+
+  generate:syso:
+    summary: Generates Windows amd64 icon and version resources
+    cmds:
+      - wails3 generate syso -arch amd64 -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out wails_windows_amd64.syso
+
+  generate:syso:arm64:
+    summary: Generates Windows ARM64 icon and version resources
+    cmds:
+      - wails3 generate syso -arch arm64 -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out wails_windows_arm64.syso
+
+  package:
+    summary: Creates a Windows NSIS installer
+    cmds:
+      - task: build
+        vars:
+          ARCH: '{{.ARCH | default ARCH}}'
+          PRODUCTION: "true"
+      - cd build/windows/installer && makensis -DARG_WAILS_{{if eq (.ARCH | default ARCH) "arm64"}}ARM64{{else}}AMD64{{end}}_BINARY="../../bin/{{.APP_NAME}}{{if eq (.ARCH | default ARCH) "arm64"}}-arm64{{end}}.exe" project.nsi
+
+  package:arm64:
+    summary: Creates a Windows ARM64 NSIS installer
+    cmds:
+      - task: build:arm64
+        vars:
+          PRODUCTION: "true"
+      - cd build/windows/installer && makensis -DARG_WAILS_ARM64_BINARY="../../bin/{{.APP_NAME}}-arm64.exe" project.nsi
+
+  run:
+    cmds:
+      - '{{.BIN_DIR}}/{{.APP_NAME}}.exe'

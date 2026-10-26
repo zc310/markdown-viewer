@@ -1,6 +1,6 @@
 # Markdown Viewer
 
-一个使用 Wails v2 开发的本地 Markdown 阅读器。Go 负责文件系统和桌面能力，前端负责文档排版。
+一个使用 Wails 3 开发的本地 Markdown 阅读器。Go 负责文件系统和桌面能力，前端负责文档排版。
 
 ## 功能
 
@@ -23,15 +23,15 @@
 
 ## 环境要求
 
-- Go 1.25+
-- Wails CLI v2.15+
-- 前端构建和 `wails dev` 需要 Node.js 20.19+ / npm
-- Linux 构建使用 Wails 的 `webkit2_41` 构建标签，需要 GTK3、WebKitGTK 4.1 和 libsoup 3 开发包
+- Go 1.26+
+- Wails CLI v3 beta (`wails3`)
+- 前端构建和 `wails3 task dev` 需要 Node.js 20.19+ / npm
+- Linux 默认构建需要 GTK4 和 WebKitGTK 6.0 开发包
 
 Wails CLI 不在系统 PATH 时，可以直接使用：
 
 ```bash
-go install github.com/wailsapp/wails/v2/cmd/wails@v2.15.0
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-beta.34
 ```
 
 ## 开发
@@ -47,15 +47,15 @@ npm run dev
 Wails 应用开发：
 
 ```bash
-wails dev
+wails3 task dev
 ```
 
-前端使用 Vite 构建，`markdown-it` 会被打包进应用。Wails 构建前会执行 `npm install` 和 `npm run build`，生成的 `frontend/dist` 随后由 Go 的 `embed.FS` 打包进应用。
+前端使用 Vite 构建，`markdown-it` 和 `@wailsio/runtime` 会被打包进应用。Wails 3 的 Taskfile 会生成 service bindings、构建前端，并将 `frontend/dist` 通过 Go 的 `embed.FS` 打包进应用。
 
 ## 构建
 
 ```bash
-wails build
+wails3 build
 ```
 
 首次构建或依赖更新后，请先安装前端依赖：
@@ -65,10 +65,10 @@ cd frontend
 npm install
 ```
 
-项目配置已经默认加入 `webkit2_41` 标签，Linux 构建等价于：
+Linux 默认使用 GTK4 / WebKitGTK 6.0。较旧发行版可使用 GTK3 兼容构建标签：
 
 ```bash
-wails build --platform linux/amd64 --tags webkit2_41
+wails3 build -tags gtk3
 ```
 
 也可以使用 Makefile 编译并制作 ZIP 包：
@@ -77,7 +77,7 @@ wails build --platform linux/amd64 --tags webkit2_41
 # 编译 Linux amd64、Windows amd64/ARM64 程序
 make build
 
-# 编译默认平台和架构、Windows Installer，并生成 ZIP 包
+# 编译默认平台和架构并生成 ZIP 包
 make package
 
 # 使用 aarch64-w64-mingw32-clang 编译 Windows ARM64 程序
@@ -106,7 +106,7 @@ dist/markdown-viewer-windows-amd64-installer.zip
 dist/markdown-viewer-windows-arm64-installer.zip
 ```
 
-直接执行 `make` 与 `make package` 相同，会默认编译 Linux amd64、Windows amd64/ARM64 版本，制作两种架构的 Windows NSIS 安装程序，并生成默认 ZIP 包。Linux ARM64 使用独立目标，不会被默认构建触发。
+直接执行 `make` 与 `make package` 相同，会默认编译 Linux amd64、Windows amd64/ARM64 版本并生成 ZIP 包。Linux ARM64 使用独立目标，不会被默认构建触发。
 
 单独执行以下目标可以只构建 Windows ARM64 产物：
 
@@ -121,18 +121,18 @@ dist/markdown-viewer-windows-arm64-installer.zip
 dist/markdown-viewer-linux-arm64.zip
 ```
 
-如果 `wails` 不在 PATH 中，可以指定 CLI 路径：
+如果 `wails3` 不在 PATH 中，可以指定 CLI 路径：
 
 ```bash
-make WAILS=/path/to/wails package
+make WAILS3=/path/to/wails3 package
 ```
 
-Linux 版本使用 `webkit2_41`，运行目标系统需要安装对应架构的 WebKitGTK 4.1 和 libsoup 3；Windows 版本需要 WebView2 Runtime。默认构建 ARM64 版本还需要对应的交叉编译器和 ARM64 目标库。Windows Installer 构建还需要安装 NSIS，并确保 `makensis` 位于 PATH 中。
+Linux 版本需要目标系统提供相应的 GTK4 和 WebKitGTK 6.0 运行库；Windows 版本需要 WebView2 Runtime。默认构建 ARM64 版本还需要对应的交叉编译器和 ARM64 目标库。Windows Installer 构建需要安装 NSIS，并确保 `makensis` 位于 PATH 中。
 
 构建 Windows 安装程序：
 
 ```bash
-wails build --platform windows/amd64 --nsis
+wails3 package GOOS=windows
 ```
 
 使用 Makefile 制作 Windows Installer：
@@ -144,25 +144,11 @@ make package-windows-installer
 
 安装程序输出为 `build/bin/markdown-viewer-amd64-installer.exe`，ZIP 包输出为 `dist/markdown-viewer-windows-amd64-installer.zip`。
 
-Windows ARM64 交叉编译默认使用 `aarch64-w64-mingw32-clang` 和 `aarch64-w64-mingw32-clang++`。也可以直接覆盖编译器：
-
-```bash
-CC=aarch64-w64-mingw32-clang \
-CXX=aarch64-w64-mingw32-clang++ \
-make package-windows-arm64
-```
-
-或使用 Makefile 专用变量：
-
-```bash
-make WINDOWS_ARM64_CC=/path/to/clang \
-     WINDOWS_ARM64_CXX=/path/to/clang++ \
-     package-windows-arm64
-```
+Windows ARM64 使用 Go 的纯 Go 交叉编译，不需要额外的 C/C++ 交叉编译器。
 
 ARM64 安装程序输出为 `build/bin/markdown-viewer-arm64-installer.exe`，ZIP 包输出为 `dist/markdown-viewer-windows-arm64-installer.zip`。
 
-Linux ARM64 交叉编译默认使用 `aarch64-linux-gnu-gcc` 和 `aarch64-linux-gnu-g++`，并要求构建环境提供 ARM64 版本的 WebKitGTK 4.1、libsoup 3 及其开发文件。也可以覆盖编译器：
+Linux ARM64 交叉编译默认使用 `aarch64-linux-gnu-gcc` 和 `aarch64-linux-gnu-g++`，并要求构建环境提供 ARM64 版本的 GTK4、WebKitGTK 6.0 及其开发文件。也可以覆盖编译器：
 
 ```bash
 CC=aarch64-linux-gnu-gcc \
@@ -222,7 +208,7 @@ console.log('hello');
 </pre>
 ````
 
-除 `<details>`、`<summary>`、`<pre>` 和 `<code>` 外，其他原始 HTML 仍按纯文本转义，不会执行脚本。
+支持 GitHub README 常用 HTML 标签，包括带 `align` 的段落和标题、表格、链接与图片。HTML 会经过标签和属性白名单清洗；脚本、事件属性和内联样式不会输出。
 
 点击工具栏的 `粘贴` 按钮，或使用 `Ctrl+Shift+V`，可以直接将系统剪贴板中的 Markdown 文本渲染为临时预览。每次粘贴都会创建一个新的临时 Tab，不会覆盖当前文档或之前的剪贴板预览；该内容不会写入文件。
 

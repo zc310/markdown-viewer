@@ -1,0 +1,22 @@
+version: '3'
+
+info:
+  companyName: "zc310.tech"
+  productName: "Markdown Viewer"
+  productIdentifier: "tech.zc310.markdown-viewer"
+  description: "A focused Markdown file reader"
+  copyright: "Copyright zc310.tech"
+  comments: "A focused Markdown file reader"
+  version: "0.0.6"
+
+fileAssociations:
+  - ext: md
+    name: Markdown
+    description: Markdown document
+    iconName: appicon
+    role: Viewer
+  - ext: markdown
+    name: Markdown
+    description: Markdown document
+    iconName: appicon
+    role: Viewer

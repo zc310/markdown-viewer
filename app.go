@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"encoding/base64"
 	"fmt"
 	"mime"
@@ -9,11 +8,12 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 const (
@@ -37,7 +37,8 @@ type Asset struct {
 }
 
 type App struct {
-	ctx       context.Context
+	app       *application.App
+	window    *application.WebviewWindow
 	watchStop chan struct{}
 	watchDone chan struct{}
 	watchMu   sync.Mutex
@@ -49,14 +50,6 @@ func NewApp() *App {
 	return &App{}
 }
 
-func (a *App) startup(ctx context.Context) {
-	a.ctx = ctx
-}
-
-func (a *App) shutdown(ctx context.Context) {
-	a.stopWatcher()
-}
-
 func (a *App) InitialPath() string {
 	for _, arg := range os.Args[1:] {
 		if isMarkdownPath(arg) {
@@ -64,6 +57,27 @@ func (a *App) InitialPath() string {
 		}
 	}
 	return ""
+}
+
+func isInitialPath(path string) bool {
+	path = strings.Trim(strings.TrimSpace(path), `"`)
+	absolutePath, err := filepath.Abs(path)
+	if err != nil {
+		return false
+	}
+	for _, arg := range os.Args[1:] {
+		if !isMarkdownPath(arg) {
+			continue
+		}
+		argPath, err := filepath.Abs(strings.Trim(arg, `"`))
+		if err != nil {
+			continue
+		}
+		if (runtime.GOOS == "windows" && strings.EqualFold(absolutePath, argPath)) || absolutePath == argPath {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *App) PendingPaths() []string {
@@ -82,29 +96,25 @@ func (a *App) emitOpenPath(path string) {
 	a.openMu.Lock()
 	a.openQueue = append(a.openQueue, path)
 	a.openMu.Unlock()
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, fileOpenedEvent, path)
+	if a.app != nil {
+		a.app.Event.Emit(fileOpenedEvent, path)
 	}
 }
 
 func (a *App) restoreWindow() {
-	if a.ctx == nil {
+	if a.window == nil {
 		return
 	}
-	// Bring the existing reader back before the new document event reaches the frontend.
-	runtime.WindowUnminimise(a.ctx)
-	runtime.WindowShow(a.ctx)
+	a.window.Restore()
+	a.window.Show()
 }
 
 func (a *App) OpenFile() (string, error) {
-	options := runtime.OpenDialogOptions{
-		Title: "打开 Markdown 文件",
-		Filters: []runtime.FileFilter{
-			{DisplayName: "Markdown 文件 (*.md, *.markdown)", Pattern: "*.md;*.markdown"},
-			{DisplayName: "所有文件 (*.*)", Pattern: "*.*"},
-		},
-	}
-	return runtime.OpenFileDialog(a.ctx, options)
+	return a.app.Dialog.OpenFile().
+		SetTitle("打开 Markdown 文件").
+		AddFilter("Markdown 文件 (*.md, *.markdown)", "*.md;*.markdown").
+		AddFilter("所有文件 (*.*)", "*.*").
+		PromptForSingleSelection()
 }
 
 func (a *App) ReadDocument(path string) (Document, error) {
@@ -222,7 +232,7 @@ func (a *App) StartWatching(path string) error {
 			case <-ticker.C:
 				info, statErr := os.Stat(path)
 				if statErr != nil {
-					runtime.EventsEmit(a.ctx, fileErrorEvent, "文件已被删除或无法访问")
+					a.app.Event.Emit(fileErrorEvent, "文件已被删除或无法访问")
 					continue
 				}
 				if info.ModTime().Equal(lastModified) && info.Size() == lastSize {
@@ -230,7 +240,7 @@ func (a *App) StartWatching(path string) error {
 				}
 				lastModified = info.ModTime()
 				lastSize = info.Size()
-				runtime.EventsEmit(a.ctx, fileChangedEvent, path)
+				a.app.Event.Emit(fileChangedEvent, path)
 			}
 		}
 	}()
@@ -256,16 +266,14 @@ func (a *App) OpenExternal(url string) error {
 	if !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://") {
 		return fmt.Errorf("只允许打开 http 或 https 链接")
 	}
-	runtime.BrowserOpenURL(a.ctx, url)
-	return nil
+	return a.app.Browser.OpenURL(url)
 }
 
 func (a *App) ExportPDF() error {
-	if a.ctx == nil {
+	if a.window == nil {
 		return fmt.Errorf("应用尚未准备完成")
 	}
-	runtime.WindowPrint(a.ctx)
-	return nil
+	return a.window.Print()
 }
 
 func normalizeMarkdownPath(path string) (string, error) {

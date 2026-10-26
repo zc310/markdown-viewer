@@ -1,8 +1,8 @@
 SHELL := /bin/sh
 
 APP      := markdown-viewer
-VERSION  ?= 0.0.3
-WAILS    ?= wails
+VERSION  ?= 0.0.6
+WAILS3   ?= wails3
 DIST     := dist
 BIN      := build/bin
 LINUX    := $(BIN)/$(APP)
@@ -15,8 +15,6 @@ WINDOWS_ARM64 := $(BIN)/$(APP)-arm64.exe
 WINDOWS_ARM64_INSTALLER := $(BIN)/$(APP)-arm64-installer.exe
 WINDOWS_ARM64_BUILD_STAMP := $(BIN)/.$(APP)-windows-arm64-built
 WINDOWS_ARM64_INSTALLER_STAMP := $(BIN)/.$(APP)-windows-arm64-installer-built
-WINDOWS_ARM64_CC ?= $(if $(filter undefined default,$(origin CC)),aarch64-w64-mingw32-clang,$(CC))
-WINDOWS_ARM64_CXX ?= $(if $(filter undefined default,$(origin CXX)),aarch64-w64-mingw32-clang++,$(CXX))
 LINUX_ARM64_BUILD_STAMP := $(BIN)/.$(APP)-linux-arm64-built
 LINUX_ARM64_CC ?= $(if $(filter undefined default,$(origin CC)),aarch64-linux-gnu-gcc,$(CC))
 LINUX_ARM64_CXX ?= $(if $(filter undefined default,$(origin CXX)),aarch64-linux-gnu-g++,$(CXX))
@@ -34,13 +32,13 @@ all: package
 build: build-linux build-windows build-windows-arm64
 
 build-linux:
-	$(WAILS) build --platform linux/amd64 --tags webkit2_41 -m -nopackage
+	ARCH=amd64 $(WAILS3) task linux:build PRODUCTION=true
 
 build-linux-arm64:
 	$(MAKE) $(LINUX_ARM64_BUILD_STAMP)
 
 $(LINUX_ARM64_BUILD_STAMP): FORCE
-	CC="$(LINUX_ARM64_CC)" CXX="$(LINUX_ARM64_CXX)" $(WAILS) build --platform linux/arm64 -o "$(notdir $(LINUX_ARM64))" --tags webkit2_41 -m -nopackage
+	CC="$(LINUX_ARM64_CC)" CXX="$(LINUX_ARM64_CXX)" $(WAILS3) task linux:build:arm64 PRODUCTION=true
 	@test -f "$(LINUX_ARM64)" || (printf 'Linux ARM64 executable was not created. Check the cross compiler and target libraries and try again.\n' >&2; exit 1)
 	@touch "$@"
 
@@ -48,14 +46,14 @@ build-windows:
 	$(MAKE) $(WINDOWS_BUILD_STAMP)
 
 $(WINDOWS_BUILD_STAMP): FORCE
-	$(WAILS) build --platform windows/amd64 -m -nopackage
+	ARCH=amd64 $(WAILS3) task windows:build PRODUCTION=true
 	@touch "$@"
 
 build-windows-arm64:
 	$(MAKE) $(WINDOWS_ARM64_BUILD_STAMP)
 
 $(WINDOWS_ARM64_BUILD_STAMP): FORCE
-	CC="$(WINDOWS_ARM64_CC)" CXX="$(WINDOWS_ARM64_CXX)" $(WAILS) build --platform windows/arm64 -o "$(notdir $(WINDOWS_ARM64))" -m -nopackage
+	$(WAILS3) task windows:build:arm64 PRODUCTION=true
 	@test -f "$(WINDOWS_ARM64)" || (printf 'Windows ARM64 executable was not created. Check the cross compiler and try again.\n' >&2; exit 1)
 	@touch "$@"
 
@@ -64,7 +62,8 @@ build-windows-installer:
 
 $(WINDOWS_INSTALLER_STAMP): FORCE
 	@rm -f "$(WINDOWS_INSTALLER)"
-	$(WAILS) build --platform windows/amd64 --nsis -m
+	ARCH=amd64 $(WAILS3) task windows:build PRODUCTION=true
+	cd build/windows/installer && makensis -DARG_WAILS_AMD64_BINARY="../../bin/$(APP).exe" project.nsi
 	@test -f "$(WINDOWS_INSTALLER)" || (printf 'Windows installer was not created. Install NSIS (makensis) and try again.\n' >&2; exit 1)
 	@touch "$@"
 
@@ -73,7 +72,7 @@ build-windows-arm64-installer:
 
 $(WINDOWS_ARM64_INSTALLER_STAMP): FORCE
 	@rm -f "$(WINDOWS_ARM64_INSTALLER)"
-	CC="$(WINDOWS_ARM64_CC)" CXX="$(WINDOWS_ARM64_CXX)" $(WAILS) build --platform windows/arm64 -o "$(notdir $(WINDOWS_ARM64))" --nsis -m
+	$(WAILS3) task windows:package:arm64
 	@test -f "$(WINDOWS_ARM64_INSTALLER)" || (printf 'Windows ARM64 installer was not created. Install NSIS (makensis) and try again.\n' >&2; exit 1)
 	@touch "$@"
 
@@ -155,6 +154,6 @@ help:
 	  'make package-windows-arm64-installer  Create the Windows ARM64 installer ZIP package' \
 	  'make test             Run Go tests and vet' \
 	  'make clean            Remove generated ZIP packages' \
-	  'WAILS=/path/to/wails make package' \
+	  'WAILS3=/path/to/wails3 make package' \
 	  'CC=... CXX=... make build-windows-arm64' \
 	  'CC=... CXX=... make build-linux-arm64'

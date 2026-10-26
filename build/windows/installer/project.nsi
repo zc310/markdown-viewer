@@ -94,6 +94,7 @@ Section
 
     SetOutPath $INSTDIR
 
+    File /oname=appicon.ico "..\icon.ico"
     !insertmacro wails.files
 
     CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"

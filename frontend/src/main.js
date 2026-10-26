@@ -1,5 +1,5 @@
-import {ExportPDF, InitialPath, OpenFile, OpenExternal, PendingPaths, ReadAsset, ReadDocument, ResolveDocumentLink, StartWatching, StopWatching} from '../wailsjs/go/main/App';
-import {EventsOn, OnFileDrop, BrowserOpenURL, ClipboardGetText, WindowSetTitle} from '../wailsjs/runtime/runtime.js';
+import {ExportPDF, InitialPath, OpenFile, OpenExternal, PendingPaths, ReadAsset, ReadDocument, ResolveDocumentLink, StartWatching, StopWatching} from '../bindings/markdown-viewer/app.js';
+import {Browser, Clipboard, Events, Window} from '@wailsio/runtime';
 import MarkdownIt from 'markdown-it';
 import './style.css';
 import './app.css';
@@ -93,7 +93,7 @@ app.innerHTML = `
                 </div>
                 <nav class="outline-nav" id="outline-nav" aria-label="文档标题导航"></nav>
             </aside>
-            <section class="reader-panel" id="drop-target">
+            <section class="reader-panel" id="drop-target" data-file-drop-target>
                 <div class="drop-hint" id="drop-hint">
                     <div class="empty-symbol">#</div>
                     <h1>打开一篇 Markdown 文档</h1>
@@ -934,7 +934,7 @@ async function clearDocument() {
     fileTitle.removeAttribute('title');
     statusMeta.textContent = '';
     setStatus('等待打开文件', 'ready');
-    WindowSetTitle('Markdown Viewer');
+    Window.SetTitle('Markdown Viewer');
     readerPanel.scrollTop = 0;
     lastScrollTop = 0;
     topbar.classList.remove('is-hidden');
@@ -960,7 +960,7 @@ async function renderTemporaryDocument(tab) {
     fileTitle.title = '来自系统剪贴板的临时预览';
     statusMeta.textContent = `${formatBytes(tab.document.size)}  ·  临时预览`;
     setStatus('已粘贴预览', 'ready');
-    WindowSetTitle(`${tab.document.name} - Markdown Viewer`);
+    Window.SetTitle(`${tab.document.name} - Markdown Viewer`);
     topbar.classList.remove('is-hidden');
     exportButton.disabled = true;
     renderTabs();
@@ -975,7 +975,7 @@ async function pasteMarkdown() {
     let content;
     try {
         try {
-            content = await ClipboardGetText();
+            content = await Clipboard.Text();
         } catch (nativeError) {
             if (!navigator.clipboard?.readText) throw nativeError;
             content = await navigator.clipboard.readText();
@@ -1061,7 +1061,7 @@ async function loadPath(path, announce = true) {
         fileTitle.title = documentData.path;
         statusMeta.textContent = `${formatBytes(documentData.size)}  ·  ${formatDate(documentData.modifiedAt)}`;
         setStatus('已打开', 'ready');
-        WindowSetTitle(`${documentData.name} - Markdown Viewer`);
+        Window.SetTitle(`${documentData.name} - Markdown Viewer`);
         topbar.classList.remove('is-hidden');
         exportButton.disabled = false;
         await StartWatching(documentData.path);
@@ -1203,7 +1203,7 @@ aboutDialog.addEventListener('click', (event) => {
 });
 aboutVersion.addEventListener('click', async (event) => {
     event.preventDefault();
-    try { await OpenExternal(aboutVersion.href); } catch (_) { BrowserOpenURL(aboutVersion.href); }
+    try { await OpenExternal(aboutVersion.href); } catch (_) { await Browser.OpenURL(aboutVersion.href); }
 });
 
 renderRecentFiles();
@@ -1220,7 +1220,7 @@ body.addEventListener('click', async (event) => {
     event.preventDefault();
     const href = link.dataset.href;
     if (/^https?:\/\//i.test(href)) {
-        try { await OpenExternal(href); } catch (_) { BrowserOpenURL(href); }
+        try { await OpenExternal(href); } catch (_) { await Browser.OpenURL(href); }
     } else if (/\.(md|markdown)(?:#.*)?$/i.test(href)) {
         try { await openPath(await ResolveDocumentLink(state.path, href)); } catch (_) { showToast('无法打开相对 Markdown 链接'); }
     } else {
@@ -1241,22 +1241,15 @@ document.addEventListener('keydown', async (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key === '-') { event.preventDefault(); document.querySelector('#decrease-button').click(); }
 });
 
-EventsOn('document:opened', (path) => openPath(path));
-EventsOn('document:changed', (path) => {
+Events.On('document:opened', (event) => openPath(event.data));
+Events.On('document:changed', (event) => {
+    const path = event.data;
     if (path === state.path) openPath(path, false);
 });
-EventsOn('document:error', (message) => {
+Events.On('document:error', (event) => {
+    const message = event.data;
     if (state.path) setStatus(message, 'error');
 });
-try {
-    OnFileDrop((_, __, paths) => {
-        const path = paths?.find((candidate) => /\.(md|markdown)$/i.test(candidate));
-        if (path) openPath(path);
-        else showToast('请选择 .md 或 .markdown 文件');
-    }, true);
-} catch (_) {
-    // The browser preview does not provide the native Wails drag-and-drop bridge.
-}
 
 Promise.resolve().then(async () => {
     const initial = await InitialPath();
