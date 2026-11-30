@@ -405,7 +405,7 @@ async function copyCode(button) {
 }
 
 function createHeadingId(value, usedIds) {
-    const base = String(value || '').trim().toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'heading';
+    const base = `heading-${String(value || '').trim().toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'heading'}`;
     let id = base;
     let suffix = 2;
     while (usedIds.has(id)) id = `${base}-${suffix++}`;
@@ -724,6 +724,8 @@ function sanitizeRenderedHtml(html) {
                     element.classList.add('md-image', 'md-html-image');
                     element.dataset.src = src;
                 } else element.removeAttribute(attribute.name);
+            } else if (key === 'id' && /^h[1-6]$/.test(name) && /^heading-[\p{L}\p{N}_-]+$/u.test(attribute.value)) {
+                continue;
             } else if (!allowedHtmlAttributes.has(key) || key.startsWith('on')) {
                 element.removeAttribute(attribute.name);
             }
@@ -828,15 +830,18 @@ function updateOutlineActive() {
     const threshold = readerPanel.getBoundingClientRect().top + 80;
     let active = state.outline[0].id;
     for (const entry of state.outline) {
-        const heading = document.getElementById(entry.id);
+        const heading = body.querySelector(`#${CSS.escape(entry.id)}`);
         if (heading && heading.getBoundingClientRect().top <= threshold) active = entry.id;
     }
     outlineNav.querySelectorAll('.outline-item').forEach((link) => link.classList.toggle('is-active', link.dataset.headingId === active));
 }
 
 function scrollToHeading(id) {
-    const heading = document.getElementById(id);
+    const heading = body.querySelector(`#${CSS.escape(id)}`);
     if (!heading) return;
+    for (let parent = heading.parentElement; parent && parent !== body; parent = parent.parentElement) {
+        if (parent.tagName === 'DETAILS') parent.open = true;
+    }
     const panelTop = readerPanel.getBoundingClientRect().top;
     const headingTop = heading.getBoundingClientRect().top;
     readerPanel.scrollBy({top: headingTop - panelTop - 24, behavior: 'smooth'});
