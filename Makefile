@@ -64,7 +64,7 @@ $(WINDOWS_INSTALLER_STAMP): FORCE
 	@rm -f "$(WINDOWS_INSTALLER)"
 	ARCH=amd64 $(WAILS3) task windows:build PRODUCTION=true
 	$(WAILS3) generate webview2bootstrapper -dir build/windows/installer/tmp
-	cd build/windows/installer && makensis -DARG_WAILS_AMD64_BINARY="../../bin/$(APP).exe" project.nsi
+	cd build/windows/installer && makensis '-DARG_WAILS_AMD64_BINARY=..\..\bin\$(APP).exe' project.nsi
 	@test -f "$(WINDOWS_INSTALLER)" || (printf 'Windows installer was not created. Install NSIS (makensis) and try again.\n' >&2; exit 1)
 	@touch "$@"
 

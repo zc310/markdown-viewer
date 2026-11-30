@@ -56,7 +56,8 @@ tasks:
           ARCH: '{{.ARCH | default ARCH}}'
           PRODUCTION: "true"
       - wails3 generate webview2bootstrapper -dir build/windows/installer/tmp
-      - cd build/windows/installer && makensis -DINFO_PRODUCTVERSION="{{.VERSION | default "0.0.7"}}" -DARG_WAILS_{{if eq (.ARCH | default ARCH) "arm64"}}ARM64{{else}}AMD64{{end}}_BINARY="../../bin/{{.APP_NAME}}{{if eq (.ARCH | default ARCH) "arm64"}}-arm64{{end}}.exe" project.nsi
+      - test -f "{{.BIN_DIR}}/{{.APP_NAME}}.exe"
+      - cd build/windows/installer && makensis -DINFO_PRODUCTVERSION="{{.VERSION | default "0.0.7"}}" '-DARG_WAILS_AMD64_BINARY=..\..\bin\{{.APP_NAME}}.exe' project.nsi
 
   package:arm64:
     summary: Creates a Windows ARM64 NSIS installer
@@ -65,7 +66,8 @@ tasks:
         vars:
           PRODUCTION: "true"
       - wails3 generate webview2bootstrapper -dir build/windows/installer/tmp
-      - cd build/windows/installer && makensis -DINFO_PRODUCTVERSION="{{.VERSION | default "0.0.7"}}" -DARG_WAILS_ARM64_BINARY="../../bin/{{.APP_NAME}}-arm64.exe" project.nsi
+      - test -f "{{.BIN_DIR}}/{{.APP_NAME}}-arm64.exe"
+      - cd build/windows/installer && makensis -DINFO_PRODUCTVERSION="{{.VERSION | default "0.0.7"}}" '-DARG_WAILS_ARM64_BINARY=..\..\bin\{{.APP_NAME}}-arm64.exe' project.nsi
 
   run:
     cmds:
