@@ -34,6 +34,7 @@ go.work.sum
 
 build/bin
 build/darwin/icons.icns
+build/windows/installer/tmp/
 dist
 node_modules
 frontend/dist
