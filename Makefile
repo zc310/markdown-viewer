@@ -1,7 +1,7 @@
 SHELL := /bin/sh
 
 APP      := markdown-viewer
-VERSION  ?= 0.0.6
+VERSION  ?= 0.0.7
 WAILS3   ?= wails3
 DIST     := dist
 BIN      := build/bin

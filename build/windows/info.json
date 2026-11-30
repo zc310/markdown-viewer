@@ -1,10 +1,10 @@
 {
   "fixed": {
-    "file_version": "0.0.6"
+    "file_version": "0.0.7"
   },
   "info": {
     "0409": {
-      "ProductVersion": "0.0.6",
+      "ProductVersion": "0.0.7",
       "CompanyName": "zc310.tech",
       "FileDescription": "Markdown Viewer",
       "LegalCopyright": "Copyright zc310.tech",

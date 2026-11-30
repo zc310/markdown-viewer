@@ -13,7 +13,7 @@ const themes = {
     'Peninsula-dark': {label: 'Peninsula-dark'},
     'Plano2': {label: 'Plano2'},
 };
-const appVersion = '0.0.3';
+const appVersion = '0.0.7';
 const recentFilesStorageKey = 'markdown-viewer-recent-files';
 const maxRecentFiles = 12;
 

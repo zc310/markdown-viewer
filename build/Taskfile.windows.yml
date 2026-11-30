@@ -55,7 +55,7 @@ tasks:
         vars:
           ARCH: '{{.ARCH | default ARCH}}'
           PRODUCTION: "true"
-      - cd build/windows/installer && makensis -DINFO_PRODUCTVERSION="{{.VERSION | default "0.0.6"}}" -DARG_WAILS_{{if eq (.ARCH | default ARCH) "arm64"}}ARM64{{else}}AMD64{{end}}_BINARY="../../bin/{{.APP_NAME}}{{if eq (.ARCH | default ARCH) "arm64"}}-arm64{{end}}.exe" project.nsi
+      - cd build/windows/installer && makensis -DINFO_PRODUCTVERSION="{{.VERSION | default "0.0.7"}}" -DARG_WAILS_{{if eq (.ARCH | default ARCH) "arm64"}}ARM64{{else}}AMD64{{end}}_BINARY="../../bin/{{.APP_NAME}}{{if eq (.ARCH | default ARCH) "arm64"}}-arm64{{end}}.exe" project.nsi
 
   package:arm64:
     summary: Creates a Windows ARM64 NSIS installer
@@ -63,7 +63,7 @@ tasks:
       - task: build:arm64
         vars:
           PRODUCTION: "true"
-      - cd build/windows/installer && makensis -DINFO_PRODUCTVERSION="{{.VERSION | default "0.0.6"}}" -DARG_WAILS_ARM64_BINARY="../../bin/{{.APP_NAME}}-arm64.exe" project.nsi
+      - cd build/windows/installer && makensis -DINFO_PRODUCTVERSION="{{.VERSION | default "0.0.7"}}" -DARG_WAILS_ARM64_BINARY="../../bin/{{.APP_NAME}}-arm64.exe" project.nsi
 
   run:
     cmds:

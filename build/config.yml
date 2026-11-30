@@ -7,7 +7,7 @@ info:
   description: "A focused Markdown file reader"
   copyright: "Copyright zc310.tech"
   comments: "A focused Markdown file reader"
-  version: "0.0.6"
+  version: "0.0.7"
 
 fileAssociations:
   - ext: md
