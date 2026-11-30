@@ -1,0 +1,190 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}-${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux
+            arch: amd64
+            task: linux:build
+            binary: build/bin/markdown-viewer
+            extension: ""
+            installer_binary: ""
+          - runner: ubuntu-24.04-arm
+            platform: linux
+            arch: arm64
+            task: linux:build:arm64
+            binary: build/bin/markdown-viewer-arm64
+            extension: ""
+            installer_binary: ""
+          - runner: windows-2022
+            platform: windows
+            arch: amd64
+            task: windows:package
+            binary: build/bin/markdown-viewer.exe
+            extension: .exe
+            installer_binary: build/bin/markdown-viewer-amd64-installer.exe
+          - runner: windows-2022
+            platform: windows
+            arch: arm64
+            task: windows:package:arm64
+            binary: build/bin/markdown-viewer-arm64.exe
+            extension: .exe
+            installer_binary: build/bin/markdown-viewer-arm64-installer.exe
+          - runner: macos-15-intel
+            platform: macos
+            arch: amd64
+            task: darwin:package
+            binary: "build/bin/Markdown Viewer.app"
+            extension: ""
+            installer_binary: ""
+          - runner: macos-15
+            platform: macos
+            arch: arm64
+            task: darwin:package:arm64
+            binary: "build/bin/Markdown Viewer.app"
+            extension: ""
+            installer_binary: ""
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set release version
+        shell: bash
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Linux desktop dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+
+      - name: Install NSIS
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          choco install nsis --no-progress -y
+          "C:\Program Files (x86)\NSIS" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Install Wails 3 CLI
+        shell: bash
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-beta.34
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Apply release version to Windows metadata
+        if: matrix.platform == 'windows'
+        shell: bash
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const path = 'build/windows/info.json';
+          const data = JSON.parse(fs.readFileSync(path, 'utf8'));
+          data.fixed.file_version = process.env.VERSION;
+          for (const item of Object.values(data.info)) item.ProductVersion = process.env.VERSION;
+          fs.writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
+          NODE
+
+      - name: Build application
+        shell: bash
+        run: wails3 task "${{ matrix.task }}" PRODUCTION=true
+
+      - name: Prepare release files
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          archive_base="markdown-viewer_${VERSION}_${{ matrix.platform }}_${{ matrix.arch }}"
+          if [[ "${{ matrix.platform }}" == "macos" ]]; then
+            ditto -c -k --sequesterRsrc --keepParent "${{ matrix.binary }}" "release-assets/${archive_base}.zip"
+            zip -q "release-assets/${archive_base}.zip" README.md
+          elif [[ "${{ matrix.platform }}" == "linux" ]]; then
+            package_dir="$(mktemp -d)"
+            mkdir -p "$package_dir/markdown-viewer"
+            cp "${{ matrix.binary }}" "$package_dir/markdown-viewer/markdown-viewer"
+            chmod +x "$package_dir/markdown-viewer/markdown-viewer"
+            cp README.md "$package_dir/markdown-viewer/README.md"
+            (cd "$package_dir" && zip -qr "$GITHUB_WORKSPACE/release-assets/${archive_base}.zip" markdown-viewer)
+            rm -rf "$package_dir"
+          else
+            cp "${{ matrix.binary }}" "release-assets/${archive_base}${{ matrix.extension }}"
+            cp "${{ matrix.installer_binary }}" "release-assets/${archive_base}_installer.exe"
+          fi
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform }}-${{ matrix.arch }}
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set release version
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Download platform binaries
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Package platform archives
+        shell: bash
+        run: |
+          mkdir -p release
+          shopt -s nullglob
+          for asset in release-assets/markdown-viewer_*; do
+            filename="$(basename "$asset")"
+            if [[ "$filename" == *.zip || "$filename" == *_installer.exe ]]; then
+              cp "$asset" "release/$filename"
+              continue
+            fi
+            archive_base="${filename%.exe}"
+            package_dir="$(mktemp -d)"
+            mkdir -p "$package_dir/markdown-viewer"
+            cp "$asset" "$package_dir/markdown-viewer/markdown-viewer.exe"
+            cp README.md "$package_dir/markdown-viewer/README.md"
+            (cd "$package_dir" && zip -qr "$GITHUB_WORKSPACE/release/${archive_base}.zip" markdown-viewer)
+            rm -rf "$package_dir"
+          done
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          generate_release_notes: true
+          files: release/*

@@ -19,12 +19,55 @@ tasks:
       CGO_ENABLED: 1
       GOARCH: '{{.ARCH | default ARCH}}'
 
+  build:arm64:
+    summary: Builds the macOS ARM64 application
+    deps:
+      - task: common:build:frontend
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - go build {{.BUILD_FLAGS}} -o {{.BIN_DIR}}/{{.APP_NAME}}-arm64
+    vars:
+      BUILD_TAGS: '{{if .EXTRA_TAGS}}{{.EXTRA_TAGS}}{{end}}{{if eq .PRODUCTION "true"}}{{if .EXTRA_TAGS}},{{end}}production{{end}}'
+      BUILD_FLAGS: '{{if .BUILD_TAGS}}-tags {{.BUILD_TAGS}}{{end}} {{if eq .PRODUCTION "true"}}-trimpath -ldflags="-w -s"{{else}}-gcflags=all="-l"{{end}}'
+    env:
+      GOOS: darwin
+      CGO_ENABLED: 1
+      GOARCH: arm64
+
   package:
-    summary: Builds the macOS executable
+    summary: Packages the macOS amd64 application bundle
     cmds:
       - task: build
         vars:
+          ARCH: amd64
           PRODUCTION: "true"
+      - task: create:app:bundle
+        vars:
+          ARCH: amd64
+
+  package:arm64:
+    summary: Packages the macOS ARM64 application bundle
+    cmds:
+      - task: build:arm64
+        vars:
+          PRODUCTION: "true"
+      - task: create:app:bundle
+        vars:
+          ARCH: arm64
+
+  create:app:bundle:
+    summary: Creates the macOS .app bundle
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - wails3 generate icons -input build/appicon.png -macfilename build/darwin/icons.icns -windowsfilename {{.BIN_DIR}}/unused-windows-icon.ico
+      - rm -rf "{{.BIN_DIR}}/Markdown Viewer.app"
+      - mkdir -p "{{.BIN_DIR}}/Markdown Viewer.app/Contents/MacOS" "{{.BIN_DIR}}/Markdown Viewer.app/Contents/Resources"
+      - cp "{{.BIN_DIR}}/{{.APP_NAME}}{{if eq .ARCH "arm64"}}-arm64{{end}}" "{{.BIN_DIR}}/Markdown Viewer.app/Contents/MacOS/{{.APP_NAME}}"
+      - cp build/darwin/icons.icns "{{.BIN_DIR}}/Markdown Viewer.app/Contents/Resources/icons.icns"
+      - cp build/darwin/Info.plist "{{.BIN_DIR}}/Markdown Viewer.app/Contents/Info.plist"
+      - plutil -replace CFBundleVersion -string "{{.VERSION | default "0.0.6"}}" "{{.BIN_DIR}}/Markdown Viewer.app/Contents/Info.plist"
+      - plutil -replace CFBundleShortVersionString -string "{{.VERSION | default "0.0.6"}}" "{{.BIN_DIR}}/Markdown Viewer.app/Contents/Info.plist"
+      - codesign --force --deep --sign - "{{.BIN_DIR}}/Markdown Viewer.app"
 
   run:
     cmds:

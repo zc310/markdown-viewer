@@ -148,6 +148,10 @@ Windows ARM64 使用 Go 的纯 Go 交叉编译，不需要额外的 C/C++ 交叉
 
 ARM64 安装程序输出为 `build/bin/markdown-viewer-arm64-installer.exe`，ZIP 包输出为 `dist/markdown-viewer-windows-arm64-installer.zip`。
 
+## GitHub Releases
+
+向仓库推送以 `v` 开头的 tag（例如 `v0.0.7`）会自动构建并发布 Linux、Windows 和 macOS 的 amd64/arm64 版本。Release 包含各平台 ZIP；Windows 另外附带 amd64 和 ARM64 NSIS 安装程序。
+
 Linux ARM64 交叉编译默认使用 `aarch64-linux-gnu-gcc` 和 `aarch64-linux-gnu-g++`，并要求构建环境提供 ARM64 版本的 GTK4、WebKitGTK 6.0 及其开发文件。也可以覆盖编译器：
 
 ```bash
