@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Markdown Viewer
+Comment=A focused Markdown file reader
+Exec=markdown-viewer %F
+Icon=markdown-viewer
+Terminal=false
+Categories=Office;Viewer;
+MimeType=text/markdown;text/x-markdown;

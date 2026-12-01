@@ -150,7 +150,7 @@ ARM64 安装程序输出为 `build/bin/markdown-viewer-arm64-installer.exe`，ZI
 
 ## GitHub Releases
 
-向仓库推送以 `v` 开头的 tag（例如 `v0.0.7`）会自动构建并发布 Linux、Windows 和 macOS 的 amd64/arm64 版本。Release 包含各平台 ZIP；Windows 另外附带 amd64 和 ARM64 NSIS 安装程序。
+向仓库推送以 `v` 开头的 tag（例如 `v0.0.7`）会自动构建并发布 Linux、Windows 和 macOS 的 amd64/arm64 版本。Release 包含各平台 ZIP；Linux 另外提供 DEB 和 RPM 包，Windows 提供 NSIS 安装程序，macOS 提供 DMG 安装包。
 
 Linux ARM64 交叉编译默认使用 `aarch64-linux-gnu-gcc` 和 `aarch64-linux-gnu-g++`，并要求构建环境提供 ARM64 版本的 GTK4、WebKitGTK 6.0 及其开发文件。也可以覆盖编译器：
 
@@ -168,7 +168,7 @@ make LINUX_ARM64_CC=/path/to/aarch64-linux-gnu-gcc \
      package-linux-arm64
 ```
 
-Windows 安装程序已经配置 `.md` 和 `.markdown` 文件关联；macOS 的 App 包含对应的文档类型元数据。Linux 目前提供可执行文件和启动参数支持，桌面环境的 `.desktop` 注册需要随发行版安装方式补充。
+Windows 安装程序已经配置 `.md` 和 `.markdown` 文件关联；macOS 的 App 包含对应的文档类型元数据。Linux 的 DEB 和 RPM 包包含桌面启动项和文件类型关联。
 
 代码块使用 fenced code 的语言标记进行高亮，例如 ```` ```go ````；未标记语言或不支持的语言会以普通代码显示。打开文档后点击代码块右上角的 `复制` 按钮即可复制代码。
 

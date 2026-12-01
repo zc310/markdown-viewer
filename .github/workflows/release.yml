@@ -97,6 +97,10 @@ jobs:
           go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-beta.34
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
+      - name: Install Linux packaging tool
+        if: matrix.platform == 'linux'
+        run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.43.2
+
       - name: Apply release version to Windows metadata
         if: matrix.platform == 'windows'
         shell: bash
@@ -122,6 +126,11 @@ jobs:
           if [[ "${{ matrix.platform }}" == "macos" ]]; then
             ditto -c -k --sequesterRsrc --keepParent "${{ matrix.binary }}" "release-assets/${archive_base}.zip"
             zip -q "release-assets/${archive_base}.zip" README.md
+            package_dir="$(mktemp -d)"
+            ditto "${{ matrix.binary }}" "$package_dir/Markdown Viewer.app"
+            ln -s /Applications "$package_dir/Applications"
+            hdiutil create -volname "Markdown Viewer" -srcfolder "$package_dir" -format UDZO "release-assets/${archive_base}.dmg"
+            rm -rf "$package_dir"
           elif [[ "${{ matrix.platform }}" == "linux" ]]; then
             package_dir="$(mktemp -d)"
             mkdir -p "$package_dir/markdown-viewer"
@@ -134,6 +143,15 @@ jobs:
             cp "${{ matrix.binary }}" "release-assets/${archive_base}${{ matrix.extension }}"
             cp "${{ matrix.installer_binary }}" "release-assets/${archive_base}_installer.exe"
           fi
+
+      - name: Build Linux packages
+        if: matrix.platform == 'linux'
+        env:
+          ARCH: ${{ matrix.arch }}
+          BINARY: ${{ matrix.binary }}
+        run: |
+          nfpm package --config build/linux/nfpm.yml --packager deb --target "release-assets/markdown-viewer_${VERSION}_linux_${ARCH}.deb"
+          nfpm package --config build/linux/nfpm.yml --packager rpm --target "release-assets/markdown-viewer_${VERSION}_linux_${ARCH}.rpm"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v6
@@ -169,7 +187,7 @@ jobs:
           shopt -s nullglob
           for asset in release-assets/markdown-viewer_*; do
             filename="$(basename "$asset")"
-            if [[ "$filename" == *.zip || "$filename" == *_installer.exe ]]; then
+            if [[ "$filename" == *.zip || "$filename" == *.deb || "$filename" == *.rpm || "$filename" == *.dmg || "$filename" == *_installer.exe ]]; then
               cp "$asset" "release/$filename"
               continue
             fi
